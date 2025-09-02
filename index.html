@@ -1,0 +1,1015 @@
+        /* ============================================
+           GOOGLE SHEETS INTEGRATION
+           ============================================ */
+
+        // Google Sheets configuration - UPDATE THESE VALUES
+        const GOOGLE_CONFIG = {
+            API_KEY: 'YOUR_API_KEY_HERE',           // Get from Google Cloud Console
+            CLIENT_ID: 'YOUR_CLIENT_ID_HERE',       // Get from Google Cloud Console  
+            SPREADSHEET_ID: 'YOUR_SPREADSHEET_ID',  // Extract from Google Sheets URL
+            SHEET_NAME: 'RandomizationData',        // Name of the sheet tab
+            DISCOVERY_DOC: 'https://sheets.googleapis.com/$discovery/rest?version=v4',
+            SCOPES: 'https://www.googleapis.com/auth/spreadsheets'
+        };
+
+        // Google API variables
+        let gapi, google, isSignedIn = false;
+        /* ============================================
+           GOOGLE SHEETS FUNCTIONS
+           ============================================ */
+
+        // Initialize Google API
+        async function initializeGoogleAPI() {
+            try {
+                await gapi.load('auth2', initAuth);
+                await gapi.load('client', initClient);
+                console.log('Google API initialized successfully');
+            } catch (error) {
+                console.error('Error initializing Google API:', error);
+                showError('Failed to initialize Google Sheets connection');
+            }
+        }
+
+        // Initialize Google Auth
+        function initAuth() {
+            return gapi.auth2.init({
+                client_id: GOOGLE_CONFIG.CLIENT_ID,
+            });
+        }
+
+        // Initialize Google API Client
+        async function initClient() {
+            await gapi.client.init({
+                apiKey: GOOGLE_CONFIG.API_KEY,
+                clientId: GOOGLE_CONFIG.CLIENT_ID,
+                discoveryDocs: [GOOGLE_CONFIG.DISCOVERY_DOC],
+                scope: GOOGLE_CONFIG.SCOPES
+            });
+
+            const authInstance = gapi.auth2.getAuthInstance();
+            isSignedIn = authInstance.isSignedIn.get();
+            updateSignInButton();
+        }
+
+        // Sign in to Google
+        function signInToGoogle() {
+            const authInstance = gapi.auth2.getAuthInstance();
+            authInstance.signIn().then(() => {
+                isSignedIn = true;
+                updateSignInButton();
+                showSuccess('Connected to Google Sheets successfully!');
+            }).catch(error => {
+                console.error('Sign-in error:', error);
+                showError('Failed to sign in to Google Sheets');
+            });
+        }
+
+        // Sign out from Google
+        function signOutFromGoogle() {
+            const authInstance = gapi.auth2.getAuthInstance();
+            authInstance.signOut().then(() => {
+                isSignedIn = false;
+                updateSignInButton();
+                showSuccess('Disconnected from Google Sheets');
+            });
+        }
+
+        // Update sign-in button based on status
+        function updateSignInButton() {
+            const signInBtn = document.getElementById('googleSignInBtn');
+            if (signInBtn) {
+                if (isSignedIn) {
+                    signInBtn.textContent = '🔗 Connected to Google Sheets';
+                    signInBtn.onclick = signOutFromGoogle;
+                    signInBtn.style.background = 'linear-gradient(135deg, #00b894 0%, #00a085 100%)';
+                } else {
+                    signInBtn.textContent = '🔒 Connect to Google Sheets';
+                    signInBtn.onclick = signInToGoogle;
+                    signInBtn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                }
+            }
+        }
+
+        // Append patient data to Google Sheets
+        async function appendToGoogleSheets(patient) {
+            if (!isSignedIn) {
+                showError('Please connect to Google Sheets first');
+                return false;
+            }
+
+            try {
+                const values = [[
+                    patient.patientId,
+                    patient.site,
+                    patient.age,
+                    patient.gender,
+                    patient.treatment,
+                    patient.randomizationId,
+                    patient.timestamp,
+                    patient.stratificationGroup,
+                    new Date().toISOString()
+                ]];
+
+                const response = await gapi.client.sheets.spreadsheets.values.append({
+                    spreadsheetId: GOOGLE_CONFIG.SPREADSHEET_ID,
+                    range: `${GOOGLE_CONFIG.SHEET_NAME}!A:I`,
+                    valueInputOption: 'RAW',
+                    resource: {
+                        values: values
+                    }
+                });
+
+                console.log('Data appended to Google Sheets:', response);
+                showSuccess('Patient data saved to Google Sheets!');
+                return true;
+            } catch (error) {
+                console.error('Error appending to Google Sheets:', error);
+                showError('Failed to save to Google Sheets: ' + error.result?.error?.message || error.message);
+                return false;
+            }
+        }
+
+        // Create headers in Google Sheets if they don't exist
+        async function initializeGoogleSheetsHeaders() {
+            if (!isSignedIn) return;
+
+            try {
+                const headers = [
+                    'Patient_Study_ID', 'Site', 'Age', 'Gender', 'Treatment_Group',
+                    'Randomization_ID', 'Timestamp', 'Stratification_Group', 'Created_Date'
+                ];
+
+                const response = await gapi.client.sheets.spreadsheets.values.update({
+                    spreadsheetId: GOOGLE_CONFIG.SPREADSHEET_ID,
+                    range: `${GOOGLE_CONFIG.SHEET_NAME}!A1:I1`,
+                    valueInputOption: 'RAW',
+                    resource: {
+                        values: [headers]
+                    }
+                });
+
+                console.log('Headers initialized in Google Sheets');
+            } catch (error) {
+                console.error('Error initializing headers:', error);
+            }
+        }
+
+        // Update the main result display with patient assignment
+        function updateDisplay(patient) {
+            const result = document.getElementById('result');
+            const treatmentGroup = document.getElementById('treat<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical Trial Randomiser</title>
+    <style>
+        /* ============================================
+           GLOBAL STYLES & RESET
+           ============================================ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* Main body styling with gradient background */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* ============================================
+           CONTAINER & LAYOUT STYLES
+           ============================================ */
+        
+        /* Main container for the entire application */
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        /* Header section with title and description */
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #4a6741 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        /* Main content area */
+        .main-content {
+            padding: 40px;
+        }
+
+        /* ============================================
+           FORM STYLES
+           ============================================ */
+
+        /* Form section container with background and border */
+        .form-section {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border-left: 4px solid #667eea;
+        }
+
+        /* Two-column grid layout for form rows */
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        /* Individual form field container */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Form labels */
+        label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #2c3e50;
+        }
+
+        /* Input fields and select dropdowns */
+        input, select {
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        /* Focus states for inputs */
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        /* ============================================
+           BUTTON STYLES
+           ============================================ */
+
+        /* Main button styling */
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Button hover effects */
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        /* Disabled button state */
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* ============================================
+           RANDOMIZATION RESULT DISPLAY
+           ============================================ */
+
+        /* Base result container - hidden by default */
+        .result {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-top: 30px;
+            border: 2px solid #e1e5e9;
+            text-align: center;
+            transform: scale(0.95);
+            opacity: 0;
+            transition: all 0.5s ease;
+        }
+
+        /* Show result with animation */
+        .result.show {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        /* Styling for "Bloods" assignment */
+        .result.bloods {
+            border-color: #e74c3c;
+            background: linear-gradient(135deg, #ff7675 0%, #e17055 100%);
+            color: white;
+        }
+
+        /* Styling for "No Bloods" assignment */
+        .result.no-bloods {
+            border-color: #00b894;
+            background: linear-gradient(135deg, #55efc4 0%, #00b894 100%);
+            color: white;
+        }
+
+        /* Main result heading */
+        .result h3 {
+            font-size: 2rem;
+            margin-bottom: 15px;
+        }
+
+        /* Grid layout for result details */
+        .result-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        /* Individual detail cards within results */
+        .detail-card {
+            background: rgba(255,255,255,0.9);
+            padding: 15px;
+            border-radius: 10px;
+            color: #2c3e50;
+        }
+
+        /* Detail cards for "No Bloods" results */
+        .result.no-bloods .detail-card {
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        /* Detail cards for "Bloods" results */
+        .result.bloods .detail-card {
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        /* ============================================
+           STATISTICS DISPLAY
+           ============================================ */
+
+        /* Grid layout for statistics cards */
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        /* Individual statistic card styling */
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        /* Large number display for statistics */
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        /* Label text for statistics */
+        .stat-label {
+            color: #7f8c8d;
+            font-weight: 500;
+        }
+
+        /* ============================================
+           RANDOMIZATION HISTORY
+           ============================================ */
+
+        /* Main history container */
+        .history {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin-top: 30px;
+        }
+
+        /* History section heading */
+        .history h3 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+            text-align: center;
+        }
+
+        /* Individual history entry */
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        /* Patient ID styling in history */
+        .patient-id {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        /* Treatment assignment badges */
+        .assignment {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        /* "Bloods" assignment badge */
+        .assignment.bloods {
+            background: #ff7675;
+            color: white;
+        }
+
+        /* "No Bloods" assignment badge */
+        .assignment.no-bloods {
+            background: #55efc4;
+            color: #2d3436;
+        }
+
+        /* Site identifier badge */
+        .site-badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            background: #ddd;
+            color: #2c3e50;
+            margin-left: 10px;
+        }
+
+        .clear-btn {
+            background: linear-gradient(135deg, #e17055 0%, #d63031 100%);
+            padding: 10px 20px;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+
+        /* ============================================
+           RESPONSIVE DESIGN
+           ============================================ */
+
+        /* Mobile and tablet responsiveness */
+        @media (max-width: 768px) {
+            /* Stack form rows and result details vertically on small screens */
+            .form-row, .result-details, .stats {
+                grid-template-columns: 1fr;
+            }
+            
+            /* Reduce header size on mobile */
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            /* Reduce padding on mobile */
+            .main-content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Clinical Trial Randomiser</h1>
+            <p>Secure patient randomisation across multiple sites</p>
+        </div>
+
+        <div class="main-content">
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-number" id="totalPatients">0</div>
+                    <div class="stat-label">Total Randomised</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="balanceRatio">1:1</div>
+                    <div class="stat-label">Treatment Balance</div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3 style="margin-bottom: 20px; color: #2c3e50;">Patient Information</h3>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="patientId">Patient Study ID</label>
+                        <input type="text" id="patientId" placeholder="e.g., P001, STU-2025-001" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="site">Clinical Site</label>
+                        <select id="site" required>
+                            <option value="">Select Site</option>
+                            <option value="Site 1">Site 1</option>
+                            <option value="Site 2">Site 2</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="age">Age</label>
+                        <input type="number" id="age" placeholder="Age in years" min="18" max="100" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="gender">Gender</label>
+                        <select id="gender" required>
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="blockSize">Block Size</label>
+                        <select id="blockSize">
+                            <option value="4">4 (recommended)</option>
+                            <option value="6">6</option>
+                            <option value="8">8</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label style="opacity: 0.6;">Stratification</label>
+                        <input type="text" value="Age & Gender" disabled style="background: #f5f5f5; opacity: 0.7;">
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <button class="btn" id="googleSignInBtn" onclick="signInToGoogle()">🔒 Connect to Google Sheets</button>
+                    <p style="margin-top: 10px; colour: #7f8c8d; font-size: 14px;">
+                        Connect to automatically save all randomisations to your Google Sheet
+                    </p>
+                </div>
+
+                <button class="btn" onclick="randomizePatient()" id="randomizeBtn">
+                    Randomise Patient
+                </button>
+            </div>
+
+            <div class="result" id="result">
+                <h3 id="treatmentGroup"></h3>
+                <div class="result-details">
+                    <div class="detail-card">
+                        <strong>Patient ID:</strong>
+                        <div id="resultPatientId"></div>
+                    </div>
+                    <div class="detail-card">
+                        <strong>Site:</strong>
+                        <div id="resultSite"></div>
+                    </div>
+                </div>
+                <div class="result-details" style="margin-top: 15px;">
+                    <div class="detail-card">
+                        <strong>Randomization ID:</strong>
+                        <div id="randomizationId"></div>
+                    </div>
+                    <div class="detail-card">
+                        <strong>Timestamp:</strong>
+                        <div id="timestamp"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="history">
+                <h3>Randomisation History</h3>
+                <div id="historyList">
+                    <p style="text-align: centre; colour: #7f8c8d; margin-top: 20px;">No patients randomised yet</p>
+                </div>
+                <div style="text-align: center;">
+                    <button class="btn clear-btn" onclick="clearHistory()">🗑️ Clear Local History</button>
+                    <button class="btn export-btn" onclick="exportData()">📊 Export CSV</button>
+                    <button class="btn" onclick="initializeGoogleSheetsHeaders()" style="background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); padding: 10px 20px; font-size: 14px; margin-left: 10px;">📋 Setup Sheet Headers</button>
+                </div>
+                
+                <div style="text-align: center; margin-top: 15px;">
+                    <p style="colour: #7f8c8d; font-size: 13px;">
+                        <strong>Keyboard shortcuts:</strong> Ctrl+Shift+E (Export) • Ctrl+Shift+G (Toggle Google Sheets)
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google API Script -->
+    <script async defer src="https://apis.google.com/js/api.js" onload="onGoogleAPILoad()"></script>
+    
+    <script>
+        /* ============================================
+           GLOBAL VARIABLES & DATA STORAGE
+           ============================================ */
+        
+        // GOOGLE_CONFIG object and related variables remain unchanged
+        
+        // Array to store all randomisation records
+        let randomizationHistory = [];
+        
+        // Object to store separate randomisation blocks for each stratification group
+        // Key format: "AgeGroup_Gender" (e.g., "Young_Male", "Middle_Female")
+        let stratifiedBlocks = {};
+        
+        // Object to track treatment counts for balance monitoring
+        let treatmentCounts = { Bloods: 0, 'No Bloods': 0 };
+
+        /* ============================================
+           UTILITY FUNCTIONS
+           ============================================ */
+
+        // Generate unique randomization ID for each patient
+        function generateRandomizationId() {
+            return 'R' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substr(2, 3).toUpperCase();
+        }
+
+        // Create stratification key based on age and gender for balanced randomization
+        function getStratificationKey(age, gender) {
+            // Define age groups for stratification
+            let ageGroup;
+            if (age < 35) ageGroup = 'Young';         // Under 35
+            else if (age < 55) ageGroup = 'Middle';   // 35-54
+            else ageGroup = 'Older';                  // 55+
+            
+            return `${ageGroup}_${gender}`;
+        }
+
+        /* ============================================
+           BLOCK RANDOMIZATION ALGORITHM
+           ============================================ */
+
+        // Implement stratified block randomization to ensure balanced treatment allocation
+        function blockRandomization(blockSize, stratKey) {
+            // Initialize block array for this stratification group if it doesn't exist
+            if (!stratifiedBlocks[stratKey]) {
+                stratifiedBlocks[stratKey] = [];
+            }
+            
+            // If current block is empty, generate a new balanced block
+            if (stratifiedBlocks[stratKey].length === 0) {
+                const half = blockSize / 2;
+                const newBlock = [];
+                
+                // Add equal numbers of "Bloods" and "No Bloods" treatments
+                for (let i = 0; i < half; i++) {
+                    newBlock.push('Bloods');
+                    newBlock.push('No Bloods');
+                }
+                
+                // Randomly shuffle the block to ensure unpredictability
+                // Fisher-Yates shuffle algorithm
+                for (let i = newBlock.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [newBlock[i], newBlock[j]] = [newBlock[j], newBlock[i]];
+                }
+                
+                // Store the shuffled block for this stratification group
+                stratifiedBlocks[stratKey] = newBlock;
+            }
+            
+            // Return and remove the next treatment assignment from the block
+            return stratifiedBlocks[stratKey].shift();
+        }
+
+        /* ============================================
+           MAIN RANDOMIZATION FUNCTION
+           ============================================ */
+
+        // Primary function to randomize a new patient
+        function randomizePatient() {
+            // Get form input values
+            const patientId = document.getElementById('patientId').value.trim();
+            const site = document.getElementById('site').value;
+            const age = parseInt(document.getElementById('age').value);
+            const gender = document.getElementById('gender').value;
+            const blockSize = parseInt(document.getElementById('blockSize').value);
+
+            // Validate patient study ID
+            if (!patientId) {
+                alert('Please enter a Patient Study ID');
+                return;
+            }
+
+            // Validate site selection
+            if (!site) {
+                alert('Please select a clinical site');
+                return;
+            }
+
+            // Validate age input (must be between 18-100)
+            if (!age || age < 18 || age > 100) {
+                alert('Please enter a valid age (18-100)');
+                return;
+            }
+
+            // Validate gender selection
+            if (!gender) {
+                alert('Please select a gender');
+                return;
+            }
+
+            // Check for duplicate patient IDs to prevent re-randomization
+            if (randomizationHistory.find(p => p.patientId === patientId)) {
+                alert('Patient Study ID already exists in randomization history');
+                return;
+            }
+
+            // Perform stratified randomization
+            const stratKey = getStratificationKey(age, gender);
+            const treatment = blockRandomization(blockSize, stratKey);
+            const randomizationId = generateRandomizationId();
+            const timestamp = new Date().toLocaleString();
+
+            // Create patient record object
+            const patient = {
+                patientId,
+                site,
+                age,
+                gender,
+                treatment,
+                randomizationId,
+                timestamp,
+                stratificationGroup: stratKey
+            };
+
+            // Add to history (newest first) and update counters
+            randomizationHistory.unshift(patient);
+            treatmentCounts[treatment]++;
+
+            // Update the user interface
+            updateDisplay(patient);
+            updateHistory();
+            updateStats();
+            clearForm();
+        }
+
+        function updateDisplay(patient) {
+            const result = document.getElementById('result');
+            const treatmentGroup = document.getElementById('treatmentGroup');
+            const resultPatientId = document.getElementById('resultPatientId');
+            const resultSite = document.getElementById('resultSite');
+            const randomizationId = document.getElementById('randomizationId');
+            const timestamp = document.getElementById('timestamp');
+
+            treatmentGroup.textContent = patient.treatment;
+            resultPatientId.textContent = patient.patientId;
+            resultSite.textContent = `${patient.site} • Age: ${patient.age} • ${patient.gender}`;
+            randomizationId.textContent = patient.randomizationId;
+            timestamp.textContent = patient.timestamp;
+
+            result.className = `result ${patient.treatment === 'Bloods' ? 'bloods' : 'no-bloods'} show`;
+            
+            // Add celebration animation
+            result.style.animation = 'none';
+            setTimeout(() => {
+                result.style.animation = 'pulse 0.6s ease-in-out';
+            }, 10);
+        }
+
+        function updateHistory() {
+            const historyList = document.getElementById('historyList');
+            
+            if (randomizationHistory.length === 0) {
+                historyList.innerHTML = '<p style="text-align: center; color: #7f8c8d; margin-top: 20px;">No patients randomized yet</p>';
+                return;
+            }
+
+            historyList.innerHTML = randomizationHistory.map(patient => `
+                <div class="history-item">
+                    <div>
+                        <span class="patient-id">${patient.patientId}</span>
+                        <span class="site-badge">${patient.site}</span>
+                        <small style="color: #7f8c8d; margin-left: 10px;">${patient.age}y, ${patient.gender}</small>
+                    </div>
+                    <div style="display: flex; align-items: center;">
+                        <span class="assignment ${patient.treatment === 'Bloods' ? 'bloods' : 'no-bloods'}">
+                            ${patient.treatment}
+                        </span>
+                        <small style="margin-left: 15px; color: #7f8c8d;">
+                            ${new Date(patient.timestamp).toLocaleDateString()}
+                        </small>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats() {
+            document.getElementById('totalPatients').textContent = randomizationHistory.length;
+            document.getElementById('balanceRatio').textContent = `${treatmentCounts.Bloods}:${treatmentCounts['No Bloods']}`;
+        }
+
+        function clearForm() {
+            document.getElementById('patientId').value = '';
+            document.getElementById('patientId').focus();
+        }
+
+        /* ============================================
+           DATA MANAGEMENT FUNCTIONS  
+           ============================================ */
+
+        // Clear all randomization history (local only, doesn't affect Google Sheets)
+        function clearHistory() {
+            if (randomizationHistory.length === 0) {
+                alert('No local history to clear');
+                return;
+            }
+
+            if (confirm('Clear local history? (This will NOT delete data from Google Sheets)')) {
+                randomizationHistory = [];
+                stratifiedBlocks = {};
+                treatmentCounts = { Bloods: 0, 'No Bloods': 0 };
+                
+                updateHistory();
+                updateStats();
+                
+                const result = document.getElementById('result');
+                result.classList.remove('show');
+                
+                showSuccess('Local history cleared. Google Sheets data preserved.');
+            }
+        }
+
+        // Export comprehensive CSV with all historical data
+        function exportData() {
+            if (randomizationHistory.length === 0) {
+                alert('No data to export');
+                return;
+            }
+
+            // Create comprehensive CSV with all patient data
+            const headers = [
+                'Patient_Study_ID', 'Site', 'Age', 'Gender', 'Treatment_Group', 
+                'Randomization_ID', 'Timestamp', 'Stratification_Group', 'Date_Only'
+            ];
+            
+            const csvContent = [
+                headers.join(','),
+                ...randomizationHistory.reverse().map(p => [
+                    p.patientId,
+                    p.site,
+                    p.age,
+                    p.gender,
+                    p.treatment,
+                    p.randomizationId,
+                    `"${p.timestamp}"`, // Quotes to handle commas in timestamp
+                    p.stratificationGroup || '',
+                    new Date(p.timestamp).toLocaleDateString()
+                ].join(','))
+            ].join('\n');
+
+            // Reverse back to original order (newest first)
+            randomizationHistory.reverse();
+
+            // Create and download the file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            const filename = `bloods_trial_complete_${new Date().toISOString().split('T')[0]}.csv`;
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            // Show export confirmation with stats
+            alert(`Exported ${randomizationHistory.length} patient records to ${filename}\n\nTreatment Balance:\nBloods: ${treatmentCounts.Bloods}\nNo Bloods: ${treatmentCounts['No Bloods']}`);
+        }
+
+        /* ============================================
+           ADMIN FUNCTIONS
+           ============================================ */
+
+        // Admin function to view all stored data
+        function viewStoredData() {
+            if (!checkPassword()) {
+                alert('Access denied. Incorrect password.');
+                return;
+            }
+
+            const savedData = localStorage.getItem('bloodsTrialData');
+            if (!savedData) {
+                alert('No stored data found.');
+                return;
+            }
+
+            const parsed = JSON.parse(savedData);
+            const summary = `
+STORED DATA SUMMARY:
+===================
+Total Patients: ${parsed.history?.length || 0}
+Last Updated: ${new Date(parsed.lastUpdated).toLocaleString()}
+
+Treatment Counts:
+- Bloods: ${parsed.counts?.Bloods || 0}
+- No Bloods: ${parsed.counts?.['No Bloods'] || 0}
+
+Stratification Groups Active: ${Object.keys(parsed.blocks || {}).length}
+
+Recent Patients (last 5):
+${(parsed.history?.slice(0, 5) || []).map((p, i) => 
+    `${i+1}. ${p.patientId} - ${p.treatment} (${new Date(p.timestamp).toLocaleDateString()})`
+).join('\n')}
+            `;
+            
+            alert(summary);
+        }
+
+        /* ============================================
+           EVENT HANDLERS & INITIALIZATION
+           ============================================ */
+
+        // Initialize application when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize the app
+            initializeApp();
+            
+            // Handle Enter key in patient ID field for quick entry
+            document.getElementById('patientId').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    randomizePatient();
+                }
+            });
+
+            // Add keyboard shortcuts for common functions
+            document.addEventListener('keydown', function(e) {
+                // Ctrl+Shift+E = Export data
+                if (e.ctrlKey && e.shiftKey && e.key === 'E') {
+                    e.preventDefault();
+                    exportData();
+                }
+                
+                // Ctrl+Shift+G = Toggle Google Sheets connection
+                if (e.ctrlKey && e.shiftKey && e.key === 'G') {
+                    e.preventDefault();
+                    if (isSignedIn) {
+                        signOutFromGoogle();
+                    } else {
+                        signInToGoogle();
+                    }
+                }
+            });
+        });
+
+        // Initialize Google API when gapi loads
+        function onGoogleAPILoad() {
+            console.log('Google API loaded');
+            initializeGoogleAPI();
+        }
+
+        // CSS animations for notifications
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+            @keyframes pulse {
+                0% { transform: scale(1); }
+                50% { transform: scale(1.05); }
+                100% { transform: scale(1); }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
